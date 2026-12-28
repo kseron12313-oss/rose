@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>для тебя</title>
+<script src="https://telegram.org"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #000;
+    overflow: hidden;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+  }
+  #app {
+    position: relative;
+    width: 100vw; height: 100vh; height: 100dvh;
+    background: radial-gradient(circle at 50% 42%, #0d0207 0%, #000000 72%);
+    overflow: hidden;
+  }
+  #glow, #scene {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    display: block;
+  }
+  #glow {
+    z-index: 1;
+    filter: blur(4.2px) brightness(1.8) saturate(1.55);
+    -webkit-filter: blur(4.2px) brightness(1.8) saturate(1.55);
+    transform: scale(1.01);
+    transform-origin: center;
+    pointer-events: none;
+    opacity: 0.92;
+  }
+  #scene { z-index: 2; }
+
+  .top-text {
+    position: absolute;
+    left: 0; right: 0;
+    top: calc(var(--top-inset, 0px) + 5vh);
+    text-align: center;
+    color: #d0d0d5;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-weight: 300;
+    font-size: clamp(20px, 5.5vw, 27px);
+    letter-spacing: 0.5px;
+    z-index: 5;
+    text-shadow: 0 0 12px rgba(255, 60, 130, 0.22);
+    pointer-events: none;
+  }
+
+  .code-window {
+    position: absolute;
+    left: 12px; right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    background: rgba(14, 14, 18, 0.92);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 13px;
+    padding: 10px 13px 11px;
+    color: #8f97b2;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: clamp(9px, 2.5vw, 10.5px);
+    line-height: 1.54;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.8);
+    z-index: 6;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.9s ease, transform 0.9s ease;
+    overflow: hidden;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .code-window.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .code-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    color: #5e6575;
+    font-size: 0.96em;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .dot.red { background: #ff5f56; }
+  .dot.yellow { background: #ffbd2e; }
+  .dot.green { background: #27c93f; }
+  .code-title { margin-left: 7px; opacity: 0.85; }
+  .code-close { margin-left: auto; opacity: 0.5; font-size: 14px; }
+  .kw { color: #c678dd; }
+  .fn { color: #61afef; }
+  .num { color: #d19a66; }
+  .ln { display: inline-block; width: 22px; color: #383d47; text-align: right; margin-right: 12px; }
+  .dim { opacity: 0.18; }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="glow"></canvas>
+  <canvas id="scene"></canvas>
+
+  <div class="top-text" id="topText">для тебя:</div>
+
+  <div class="code-window" id="codeWindow">
+    <div class="code-header">
+      <span class="dot red"></span>
+      <span class="dot yellow"></span>
+      <span class="dot green"></span>
+      <span class="code-title">bloom.py — main()</span>
+      <span class="code-close">×</span>
+    </div>
+    <div><span class="ln">16</span><span class="kw">return</span> <span class="num">0.10</span> + <span class="num">0.78</span> * diffuse + rim</div>
+    <div><span class="ln">18</span><span class="dim"> </span></div>
+    <div><span class="ln">19</span><span class="kw">def</span> <span class="fn">render</span>(screen, t):</div>
+    <div><span class="ln">20</span>&nbsp;&nbsp;bloom = <span class="fn">ease</span>((t - <span class="num">0.7</span>) / <span class="num">4.3</span>)</div>
+    <div><span class="ln">21</span>&nbsp;&nbsp;zbuf = [[math.inf] * screen.cols <span class="kw">for</span> _ <span class="kw">in</span> range(sc</div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const scene = document.getElementById('scene');
+  const glow = document.getElementById('glow');
+  const sctx = scene.getContext('2d');
+  const gctx = glow.getContext('2d', { alpha: true });
+  const topTextEl = document.getElementById('topText');
+  const codeWindow = document.getElementById('codeWindow');
+
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (tg) {
+    try {
+      tg.ready();
+      tg.expand();
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#000000');
+      if (tg.setHeaderColor) tg.setHeaderColor('#000000');
+      const ins = tg.contentSafeAreaInset || tg.safeAreaInset;
+      if (ins && ins.top) document.documentElement.style.setProperty('--top-inset', ins.top + 'px');
+      if (tg.onEvent) tg.onEvent('viewportChanged', () => setTimeout(resize, 60));
+    } catch (e) {}
+  }
+
+  let W = 0, H = 0, DPR = 1;
+  let S = 0, CX = 0, CY = 0;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+
+    scene.width = Math.max(1, Math.floor(W * DPR));
+    scene.height = Math.max(1, Math.floor(H * DPR));
+    scene.style.width = W + 'px';
+    scene.style.height = H + 'px';
+
+    glow.width = Math.max(1, Math.floor(scene.width * 0.5));
+    glow.height = Math.max(1, Math.floor(scene.height * 0.5));
+    glow.style.width = W + 'px';
+    glow.style.height = H + 'px';
+
+    sctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    gctx.setTransform(1, 0, 0, 1, 0, 0);
+
+    S = Math.min(W * 0.88, H * 0.52);
+    CX = W / 2;
+    CY = H * 0.40;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ===== Атласы символов: малиновый для лепестков + неоново-изумрудный для стебля и чашелистиков =====
+  const PHRASE = 'для тебя ';
+  const UNIQUE_CHARS = ['д', 'л', 'я', ' ', 'т', 'е', 'б'];
+
+  const ROSE_COLORS = [
+    { fill: '#120004', core: '#240008', blur: 0.5, alpha: 0.70 },
+    { fill: '#38000c', core: '#570013', blur: 1.5, alpha: 0.78 },
+    { fill: '#6e0018', core: '#9e0024', blur: 2.5, alpha: 0.85 },
+    { fill: '#b0002b', core: '#e3003c', blur: 4.0, alpha: 0.91 },
+    { fill: '#eb054e', core: '#ff2b73', blur: 5.5, alpha: 0.95 },
+    { fill: '#ff337d', core: '#ff7ab3', blur: 7.0, alpha: 0.98 },
+    { fill: '#ff70b0', core: '#ffe0f2', blur: 8.5, alpha: 1.00 }
+  ];
+
+  const STEM_COLORS = [
+    { fill: '#021a12', core: '#053323', blur: 1.0, alpha: 0.75 },
+    { fill: '#064731', core: '#0b6e4c', blur: 2.5, alpha: 0.86 },
+    { fill: '#0e8f63', core: '#19c98d', blur: 4.5, alpha: 0.94 },
+    { fill: '#26de9e', core: '#8cffd4', blur: 6.5, alpha: 1.00 }
+  ];
+
+  function buildCharAtlas(palette) {
+    const atlas = {};
+    const fs = 26;
+    const font = `600 ${fs}px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace`;
+    const cw = Math.ceil(fs * 0.66);
+    const ch = Math.ceil(fs * 1.24);
+
+    for (const chStr of UNIQUE_CHARS) {
+      atlas[chStr] = palette.map(c => {
+        const canvas = document.createElement('canvas');
+        canvas.width = cw;
+        canvas.height = ch;
+        if (chStr === ' ') return canvas;
+
+        const g = canvas.getContext('2d');
+        g.font = font;
+        g.textBaseline = 'middle';
+        g.textAlign = 'center';
+
+        g.shadowColor = c.fill;
+        g.shadowBlur = c.blur;
+        g.globalAlpha = c.alpha;
+        g.fillStyle = c.fill;
+        g.fillText(chStr, cw * 0.5, ch * 0.52);
+
+        g.shadowColor = c.core;
+        g.shadowBlur = 1.1;
+        g.globalAlpha = Math.min(1, c.alpha * 0.98);
+        g.fillStyle = c.core;
+        g.fillText(chStr, cw * 0.5, ch * 0.52);
+
+        return canvas;
+      });
+    }
+    return atlas;
+  }
+
+  const roseSprites = buildCharAtlas(ROSE_COLORS);
+  const stemSprites = buildCharAtlas(STEM_COLORS);
+
+  // ===== 7 чётко разделённых ярусов лепестков + чашелистики + стебель =====
+  const NU = 16;
+  const NV = 10;
+
+  const PETAL_COUNTS = [3, 4, 5, 6, 7, 7, 8];
+  const LAYERS = PETAL_COUNTS.length;
+  const petals = [];
+
+  for (let l = 0; l < LAYERS; l++) {
+    const k = l / (LAYERS - 1);
+    const count = PETAL_COUNTS[l];
+    const phiBase = l * 2.399963 + 0.45;
+
+    for (let j = 0; j < count; j++) {
+      const phi = phiBase + j * (Math.PI * 2 / count);
+      const varL = 1 + 0.055 * Math.sin(j * 2.1 + l * 1.7);
+      const varW = 1 + 0.055 * Math.cos(j * 1.4 + l * 0.9);
+      const varT = 0.04 * Math.sin(j * 1.9 + l * 1.1);
+
+      const r0 = 0.03 + 0.24 * Math.pow(k, 1.25);
+      const y0 = 0.26 - 0.48 * Math.pow(k, 1.05);
+
+      const L = (0.24 + 0.35 * Math.pow(k, 0.85)) * varL;
+      const Wmax = (0.13 + 0.26 * Math.pow(k, 0.82)) * varW;
+
+      const theta0 = (-0.22 + 0.80 * Math.pow(k, 1.25)) + varT * 0.35;
+      const curl = (-0.50 * Math.pow(1 - k, 1.3)) + (0.54 * Math.pow(k, 1.45)) + varT;
+
+      petals.push({
+        type: 'petal',
+        layer: l,
+        k,
+        phi,
+        r0, y0, L, Wmax,
+        theta0,
+        curl,
+        cupAmt: 0.86 - 0.20 * k,
+        twist: 0.16 * (1 - 0.2 * k) * Math.sin(phi * 2.1 + l),
+        wavePhase: j * 2.1 + l * 0.85
+      });
+    }
+  }
+
+  // Спиральный центр бутона
+  for (let i = 0; i < 7; i++) {
+    const k = i / 6;
+    petals.push({
+      type: 'petal',
+      layer: 0,
+      k: 0.04,
+      phi: i * 1.45 + 0.2,
+      r0: 0.015 + 0.025 * k,
+      y0: 0.22 + 0.09 * k,
+      L: 0.18 + 0.05 * k,
+      Wmax: 0.075 + 0.02 * k,
+      theta0: -0.34 + 0.40 * k,
+      curl: -0.58,
+      cupAmt: 0.88,
+      twist: 0.52 * (1 - k * 0.4),
+      wavePhase: i * 1.7
+    });
+  }
+
+  // 5 острых чашелистиков под бутоном
+  for (let s = 0; s < 5; s++) {
+    const phi = s * (Math.PI * 2 / 5) + 0.3;
+    petals.push({
+      type: 'sepal',
+      layer: 8,
+      k: 1,
+      phi,
+      r0: 0.05,
+      y0: -0.24,
+      L: 0.30,
+      Wmax: 0.065,
+      theta0: 1.35,
+      curl: 0.65,
+      cupAmt: -0.25,
+      twist: 0.18 * Math.sin(s * 2.3),
+      wavePhase: s * 1.4
+    });
+  }
+
+  // ===== Парящие текстовые искры вокруг розы =====
+  const SPARK_CHARS = ['·', '+', '*', '°', '•'];
+  const sparks = Array.from({ length: 34 }, (_, i) => ({
+    x: (Math.sin(i * 73.1) * 0.5 + 0.5),
+    y: (Math.cos(i * 41.7) * 0.5 + 0.5),
+    speed: 0.025 + (i % 7) * 0.006,
+    drift: 0.015 + (i % 5) * 0.005,
+    phase: i * 1.37,
+    size: 9 + (i % 4) * 2.5,
+    char: SPARK_CHARS[i % SPARK_CHARS.length],
+    isGreen: i % 5 === 0
+  }));
+
+  const BW = 216;
+  const BH = 224; // Увеличили высоту буфера снизу под стебель
+  const zBuf = new Float32Array(BW * BH);
+  const sBuf = new Float32Array(BW * BH);
+  const mBuf = new Uint8Array(BW * BH); // 0 = пусто, 1 = лепесток, 2 = зелень
+
+  const VCNT = (NU + 1) * (NV + 1);
+  const vx = new Float32Array(VCNT);
+  const vy = new Float32Array(VCNT);
+  const vz = new Float32Array(VCNT);
+  const vbx = new Float32Array(VCNT);
+  const vby = new Float32Array(VCNT);
+  const vbz = new Float32Array(VCNT);
+  const vs = new Float32Array(VCNT);
+
+  const rLine = new Float32Array(NU + 1);
+  const yLine = new Float32Array(NU + 1);
+  const thLine = new Float32Array(NU + 1);
+
+  const CAM_PITCH = 0.09;
+  const COSB = Math.cos(CAM_PITCH);
+  const SINB = Math.sin(CAM_PITCH);
+
+  const LX0 = -0.45, LY0 = 0.52, LZ0 = 0.72;
+  const LL = Math.hypot(LX0, LY0, LZ0);
+  const LX = LX0 / LL, LY = LY0 / LL, LZ = LZ0 / LL;
+
+  const BSCALE = (BW * 0.48) / 0.58;
+  const BCX = BW * 0.5;
+  const BCY = BH * 0.48;
+
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+
+  function rasterTri(x0, y0, z0, s0, x1, y1, z1, s1, x2, y2, z2, s2, matId) {
+    const minX = Math.max(0, Math.floor(Math.min(x0, x1, x2)));
+    const maxX = Math.min(BW - 1, Math.ceil(Math.max(x0, x1, x2)));
+    const minY = Math.max(0, Math.floor(Math.min(y0, y1, y2)));
+    const maxY = Math.min(BH - 1, Math.ceil(Math.max(y0, y1, y2)));
+    if (minX > maxX || minY > maxY) return;
+
+    const area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+    if (Math.abs(area) < 1e-5) return;
+    const invArea = 1 / area;
+
+    for (let py = minY; py <= maxY; py++) {
+      const fy = py + 0.5;
+      const rowOff = py * BW;
+      for (let px = minX; px <= maxX; px++) {
+        const fx = px + 0.5;
+        const w0 = ((x1 - fx) * (y2 - fy) - (x2 - fx) * (y1 - fy)) * invArea;
+        const w1 = ((x2 - fx) * (y0 - fy) - (x0 - fx) * (y2 - fy)) * invArea;
+        const w2 = 1 - w0 - w1;
+        if (w0 >= -0.025 && w1 >= -0.025 && w2 >= -0.025) {
+          const z = w0 * z0 + w1 * z1 + w2 * z2;
+          const idx = rowOff + px;
+          if (z > zBuf[idx]) {
+            zBuf[idx] = z;
+            sBuf[idx] = w0 * s0 + w1 * s1 + w2 * s2;
+            mBuf[idx] = matId;
+          }
+        }
+      }
+    }
+  }
+
+  // ===== Интерактивное вращение свайпом + тап для перезапуска =====
+  let startTime = performance.now();
+  let codeShown = false;
+  let userRotY = 0;
+  let dragStartX = 0;
+  let dragStartRot = 0;
+  let isDragging = false;
+  let didMove = false;
+
+  window.addEventListener('pointerdown', (e) => {
+    isDragging = true;
+    didMove = false;
+    dragStartX = e.clientX;
+    dragStartRot = userRotY;
+  }, { passive: true });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!isDragging) return;
+    const dx = e.clientX - dragStartX;
+    if (Math.abs(dx) > 6) didMove = true;
+    userRotY = clamp(dragStartRot + dx * 0.008, -1.4, 1.4);
+  }, { passive: true });
+
+  window.addEventListener('pointerup', () => {
+    isDragging = false;
+    if (!didMove) {
+      startTime = performance.now();
+      codeShown = false;
+      codeWindow.classList.remove('show');
+    }
+  }, { passive: true });
+
+  function ease(x) {
+    x = clamp(x, 0, 1);
+    return x * x * (3 - 2 * x);
+  }
+
+  const dirs = [
+    [1, 0], [-1, 0], [0, 1], [0, -1],
+    [1, 1], [-1, 1], [1, -1], [-1, -1]
+  ];
+
+  function frame(now) {
+    const t = (now - startTime) / 1000;
+
+    if (!isDragging) {
+      userRotY *= 0.94; // Плавный возврат после ручного поворота
+    }
+
+    const full = 'для тебя:';
+    const nChars = Math.min(full.length, Math.max(0, Math.floor(t * 9)));
+    const cursor = (Math.floor(t * 1.7) & 1) ? ' ' : '|';
+    topTextEl.textContent = full.slice(0, nChars) + cursor;
+
+    if (t > 2.0 && !codeShown) {
+      codeShown = true;
+      codeWindow.classList.add('show');
+    }
+
+    const bloomRaw = (t - 0.7) / 4.3;
+    const bloom = ease(bloomRaw);
+    const fadeIn = clamp((t - 0.5) / 0.45, 0, 1);
+
+    zBuf.fill(-1e9);
+    sBuf.fill(0);
+    mBuf.fill(0);
+
+    const rotY = 0.14 * Math.sin(t * 0.32) + 0.10 + userRotY;
+    const cosY = Math.cos(rotY);
+    const sinY = Math.sin(rotY);
+
+    const lenScale = 0.55 + 0.45 * bloom;
+    const wScale = 0.52 + 0.48 * bloom;
+    const openScale = 0.08 + 0.84 * bloom;
+    const breath = 1 + 0.010 * Math.sin(t * 1.35) * bloom;
+
+    if (bloom > 0.0008) {
+      // 1) Рендерим стебель и пару острых листьев на нём
+      const stemGrow = ease((t - 0.55) / 2.2);
+      if (stemGrow > 0.01) {
+        const stemSteps = 26;
+        const stemTopY = -0.22;
+        const stemBotY = -0.22 - 0.62 * stemGrow;
+
+        for (let si = 0; si < stemSteps; si++) {
+          const f0 = si / stemSteps;
+          const f1 = (si + 1) / stemSteps;
+          const yA = stemTopY + (stemBotY - stemTopY) * f0;
+          const yB = stemTopY + (stemBotY - stemTopY) * f1;
+          const xA = 0.035 * Math.sin(f0 * Math.PI * 1.15);
+          const xB = 0.035 * Math.sin(f1 * Math.PI * 1.15);
+          const zA = 0.02 * Math.cos(f0 * Math.PI);
+          const zB = 0.02 * Math.cos(f1 * Math.PI);
+
+          const xrA = xA * cosY + zA * sinY;
+          const zrA = -xA * sinY + zA * cosY;
+          const xrB = xB * cosY + zB * sinY;
+          const zrB = -xB * sinY + zB * cosY;
+
+          const camYA = yA * COSB - zrA * SINB;
+          const camZA = yA * SINB + zrA * COSB;
+          const camYB = yB * COSB - zrB * SINB;
+          const camZB = yB * SINB + zrB * COSB;
+
+          const pA = 3.6 / (3.6 - camZA);
+          const pB = 3.6 / (3.6 - camZB);
+
+          const bxA = BCX + xrA * pA * BSCALE;
+          const byA = BCY - camYA * pA * BSCALE;
+          const bxB = BCX + xrB * pB * BSCALE;
+          const byB = BCY - camYB * pB * BSCALE;
+
+          const halfW = (0.026 - 0.006 * f0) * BSCALE;
+          const sh = (0.55 + 0.35 * (1 - f0)) * fadeIn;
+
+          rasterTri(bxA - halfW, byA, camZA, sh, bxA + halfW, byA, camZA, sh * 0.7, bxB + halfW, byB, camZB, sh * 0.7, 2);
+          rasterTri(bxA - halfW, byA, camZA, sh, bxB + halfW, byB, camZB, sh * 0.7, bxB - halfW, byB, camZB, sh, 2);
+        }
+      }
+
+      // 2) Рендерим лепестки и чашелистики
+      for (let pi = 0; pi < petals.length; pi++) {
+        const p = petals[pi];
+        const isSepal = p.type === 'sepal';
+        const matId = isSepal ? 2 : 1;
+
+        rLine[0] = p.r0 * (0.45 + 0.55 * bloom);
+        yLine[0] = p.y0 * (0.75 + 0.25 * bloom);
+        thLine[0] = p.theta0 * (isSepal ? (0.4 + 0.6 * bloom) : openScale);
+
+        const Lcur = p.L * (isSepal ? ease((t - 0.6) / 2.5) : lenScale);
+        if (Lcur <= 0.001) continue;
+        const ds = Lcur / NU;
+
+        for (let i = 1; i <= NU; i++) {
+          const uMid = (i - 0.5) / NU;
+          const thBase = thLine[0];
+          const curlEff = p.curl * (0.12 + 0.82 * bloom);
+          const th = thBase + curlEff * Math.pow(uMid, 1.45);
+          thLine[i] = th;
+          rLine[i] = rLine[i - 1] + Math.sin(th) * ds;
+          yLine[i] = yLine[i - 1] + Math.cos(th) * ds;
+        }
+
+        for (let iu = 0; iu <= NU; iu++) {
+          const u = iu / NU;
+          const th = thLine[iu];
+
+          // Для чашелистиков заострённый профиль, для лепестков — округлый
+          const wProf = isSepal
+            ? Math.pow(Math.sin(Math.PI * (0.05 + 0.95 * u)), 0.75) * (1 - 0.65 * u)
+            : Math.pow(Math.sin(Math.PI * (0.08 + 0.86 * u)), 0.44);
+
+          const wave = 1 + 0.05 * Math.sin(u * Math.PI * 2.2 + p.wavePhase) * Math.pow(u, 1.9);
+          const w = p.Wmax * wScale * wProf * wave;
+
+          const cupAmt = p.cupAmt * (0.65 + 0.35 * bloom);
+          const rC = rLine[iu];
+          const yC = yLine[iu];
+
+          for (let iv = 0; iv <= NV; iv++) {
+            const v = -1 + 2 * (iv / NV);
+            const lat = v * w;
+
+            const cup = cupAmt * (v * v) * w * 1.22;
+            const rTot = rC - cup * Math.cos(th) * 0.85;
+            const yTot = yC + cup * Math.sin(th) * 0.85 + cup * 0.25;
+
+            const phiEff = p.phi + p.twist * u * v + 0.05 * u * Math.sin(p.phi * 2.0);
+
+            let x = rTot * Math.cos(phiEff) - lat * Math.sin(phiEff);
+            let z = rTot * Math.sin(phiEff) + lat * Math.cos(phiEff);
+            let y = yTot;
+
+            if (!isSepal) {
+              x *= breath;
+              z *= breath;
+              y = 0.04 + (y - 0.04) * breath;
+            }
+
+            const xr = x * cosY + z * sinY;
+            const zr = -x * sinY + z * cosY;
+
+            const idx = iu * (NV + 1) + iv;
+            vx[idx] = xr;
+            vy[idx] = y;
+            vz[idx] = zr;
+          }
+        }
+
+        for (let iu = 0; iu <= NU; iu++) {
+          const u = iu / NU;
+          const baseIdx = iu * (NV + 1);
+
+          for (let iv = 0; iv <= NV; iv++) {
+            const idx = baseIdx + iv;
+            const v = -1 + 2 * (iv / NV);
+
+            const x = vx[idx], y = vy[idx], z = vz[idx];
+
+            const iuP = (iu < NU ? iu + 1 : NU) * (NV + 1) + iv;
+            const iuM = (iu > 0 ? iu - 1 : 0) * (NV + 1) + iv;
+            const ivP = baseIdx + (iv < NV ? iv + 1 : NV);
+            const ivM = baseIdx + (iv > 0 ? iv - 1 : 0);
+
+            const ux = vx[iuP] - vx[iuM];
+            const uy = vy[iuP] - vy[iuM];
+            const uz = vz[iuP] - vz[iuM];
+
+            const wx = vx[ivP] - vx[ivM];
+            const wy = vy[ivP] - vy[ivM];
+            const wz = vz[ivP] - vz[ivM];
+
+            let nx = uy * wz - uz * wy;
+            let ny = uz * wx - ux * wz;
+            let nz = ux * wy - uy * wx;
+
+            const nl = Math.hypot(nx, ny, nz) || 1;
+            nx /= nl; ny /= nl; nz /= nl;
+
+            const outDot = nx * x + ny * 0.45 + nz * z;
+            if (outDot < 0) { nx = -nx; ny = -ny; nz = -nz; }
+
+            const nxc = nx;
+            const nyc = ny * COSB - nz * SINB;
+            const nzc = ny * SINB + nz * COSB;
+
+            let nxUse = nxc, nyUse = nyc, nzUse = nzc;
+            let isBack = false;
+            if (nzUse < 0) {
+              nxUse = -nxUse;
+              nyUse = -nyUse;
+              nzUse = -nzUse;
+              isBack = true;
+            }
+
+            const diff = Math.max(0, nxUse * LX + nyUse * LY + nzUse * LZ);
+            const rim = Math.pow(1 - Math.min(1, Math.abs(nzUse)), 1.7) * 0.68;
+
+            let shade = (0.05 + 0.68 * diff + rim) * 1.05;
+            if (isBack) shade *= 0.45;
+
+            if (!isSepal) {
+              if (u < 0.55) {
+                shade *= 0.14 + 0.86 * Math.pow(u / 0.55, 1.3);
+              }
+              if (u > 0.78) {
+                const tipT = (u - 0.78) / 0.22;
+                shade += 0.42 * tipT * (0.4 + 0.6 * diff);
+              }
+              const edgeV = Math.abs(v);
+              if (edgeV > 0.65 && edgeV <= 0.88) {
+                shade += 0.18 * ((edgeV - 0.65) / 0.23);
+              } else if (edgeV > 0.88) {
+                shade *= 0.30 + 0.70 * ((1 - edgeV) / 0.12);
+              }
+            } else {
+              shade *= 0.75 + 0.35 * u;
+            }
+
+            const camY = y * COSB - z * SINB;
+            const camZ = y * SINB + z * COSB;
+
+            const dist = 3.6;
+            const persp = dist / (dist - camZ);
+
+            shade *= 0.65 + 0.35 * clamp((camZ + 0.8) / 1.6, 0, 1);
+            shade *= fadeIn;
+
+            if (shade > 1.38) shade = 1.38;
+            if (shade < 0) shade = 0;
+
+            const bx = BCX + x * persp * BSCALE;
+            const by = BCY - camY * persp * BSCALE;
+
+            vbx[idx] = bx;
+            vby[idx] = by;
+            vbz[idx] = camZ;
+            vs[idx] = shade;
+          }
+        }
+
+        for (let iu = 0; iu < NU; iu++) {
+          for (let iv = 0; iv < NV; iv++) {
+            const a = iu * (NV + 1) + iv;
+            const b = a + 1;
+            const c = a + (NV + 1);
+            const d = c + 1;
+
+            rasterTri(
+              vbx[a], vby[a], vbz[a], vs[a],
+              vbx[b], vby[b], vbz[b], vs[b],
+              vbx[d], vby[d], vbz[d], vs[d],
+              matId
+            );
+            rasterTri(
+              vbx[a], vby[a], vbz[a], vs[a],
+              vbx[d], vby[d], vbz[d], vs[d],
+              vbx[c], vby[c], vbz[c], vs[c],
+              matId
+            );
+          }
+        }
+      }
+
+      // 3) Жёсткое контактное затенение (SSAO)
+      for (let y = 0; y < BH; y++) {
+        const rowOff = y * BW;
+        for (let x = 0; x < BW; x++) {
+          const idx = rowOff + x;
+          const z = zBuf[idx];
+          if (z < -1e8) { sBuf[idx] = 0; continue; }
+
+          let occ = 0;
+          for (let di = 0; di < 8; di++) {
+            const dx = dirs[di][0];
+            const dy = dirs[di][1];
+
+            const x1 = x + dx;
+            const y1 = y + dy;
+            if (x1 >= 0 && x1 < BW && y1 >= 0 && y1 < BH) {
+              const zn1 = zBuf[y1 * BW + x1];
+              if (zn1 > z + 0.003) {
+                occ += Math.min(1.2, (zn1 - z) * 32);
+              }
+            }
+
+            const x2 = x + dx * 2;
+            const y2 = y + dy * 2;
+            if (x2 >= 0 && x2 < BW && y2 >= 0 && y2 < BH) {
+              const zn2 = zBuf[y2 * BW + x2];
+              if (zn2 > z + 0.006) {
+                occ += Math.min(1.0, (zn2 - z) * 22);
+              }
+            }
+          }
+          sBuf[idx] *= Math.max(0.06, 1 - (occ / 12) * 0.94);
+        }
+      }
+    }
+
+    sctx.clearRect(0, 0, W, H);
+    gctx.clearRect(0, 0, glow.width, glow.height);
+
+    // 4) Парящая цифровая пыльца на заднем плане
+    if (fadeIn > 0.1) {
+      sctx.save();
+      sctx.textAlign = 'center';
+      sctx.textBaseline = 'middle';
+      for (let i = 0; i < sparks.length; i++) {
+        const sp = sparks[i];
+        const py = ((sp.y - t * sp.speed) % 1 + 1) % 1;
+        const px = sp.x + Math.sin(t * 0.9 + sp.phase) * sp.drift;
+        const twinkle = (0.35 + 0.65 * Math.sin(t * 2.4 + sp.phase * 2)) * fadeIn * Math.sin(py * Math.PI);
+        if (twinkle <= 0.05) continue;
+
+        sctx.font = `500 ${sp.size}px ui-monospace, monospace`;
+        sctx.fillStyle = sp.isGreen
+          ? `rgba(38, 222, 158, ${twinkle * 0.55})`
+          : `rgba(255, 85, 155, ${twinkle * 0.65})`;
+        sctx.fillText(sp.char, px * W, py * H * 0.85);
+      }
+      sctx.restore();
+    }
+
+    // 5) Посимвольный рендер розы и стебля фразой «для тебя »
+    const stepX = 3;
+    const stepY = 5;
+    const cellW = S / BW;
+    const cellH = (S * (BH / 198)) / BH;
+    const startX = CX - (BW * cellW) / 2;
+    const startY = CY - (BH * cellH) / 2;
+
+    const drawW = cellW * stepX * 1.12;
+    const drawH = cellH * stepY * 1.15;
+
+    let rowIdx = 0;
+    for (let y = 0; y < BH; y += stepY) {
+      const rowOff = y * BW;
+      const phaseShift = (rowIdx * 4) % PHRASE.length;
+      rowIdx++;
+
+      let colIdx = 0;
+      for (let x = 0; x < BW; x += stepX) {
+        const ch = PHRASE[(colIdx + phaseShift) % PHRASE.length];
+        colIdx++;
+
+        if (ch === ' ') continue;
+
+        const idx = rowOff + x;
+        const shade = sBuf[idx];
+        if (shade <= 0.04) continue;
+
+        const matId = mBuf[idx];
+        let sprite;
+        if (matId === 2) {
+          const cIdx = Math.min(
+            STEM_COLORS.length - 1,
+            Math.floor((shade / 1.1) * STEM_COLORS.length)
+          );
+          sprite = stemSprites[ch][cIdx];
+        } else {
+          const cIdx = Math.min(
+            ROSE_COLORS.length - 1,
+            Math.floor((shade / 1.32) * ROSE_COLORS.length)
+          );
+          sprite = roseSprites[ch][cIdx];
+        }
+
+        const dx = startX + x * cellW;
+        const dy = startY + y * cellH;
+        sctx.drawImage(sprite, dx, dy, drawW, drawH);
+      }
+    }
+
+    gctx.drawImage(scene, 0, 0, glow.width, glow.height);
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
